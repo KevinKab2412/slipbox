@@ -22,6 +22,8 @@ class ProfileController extends Controller
         return Inertia::render('settings/Profile', [
             'mustVerifyEmail' => $request->user() instanceof MustVerifyEmail,
             'status' => $request->session()->get('status'),
+            'hasShortcutToken' => $request->user()->shortcut_token_hash !== null,
+            'shortcutSaveUrl' => route('shortcuts.save'),
         ]);
     }
 

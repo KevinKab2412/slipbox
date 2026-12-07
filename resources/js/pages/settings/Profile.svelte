@@ -13,7 +13,13 @@
 
 <script lang="ts">
     import { Form, page } from '@inertiajs/svelte';
+    import { toast } from 'svelte-sonner';
     import ProfileController from '@/actions/App/Http/Controllers/Settings/ProfileController';
+    import {
+        destroy as revokeShortcutToken,
+        download as downloadShortcut,
+        store as createShortcutToken,
+    } from '@/actions/App/Http/Controllers/Settings/ShortcutController';
     import AppHead from '@/components/AppHead.svelte';
     import DeleteUser from '@/components/DeleteUser.svelte';
     import Heading from '@/components/Heading.svelte';
@@ -24,7 +30,29 @@
     import { Label } from '@/components/ui/label';
     import { send } from '@/routes/verification';
 
+    let {
+        hasShortcutToken,
+        shortcutSaveUrl,
+    }: { hasShortcutToken: boolean; shortcutSaveUrl: string } = $props();
+
     const user = $derived(page.props.auth.user);
+    const shortcutToken = $derived(page.flash.shortcutToken);
+    const setupCode = $derived(
+        typeof shortcutToken === 'string'
+            ? `${shortcutSaveUrl}|${shortcutToken}`
+            : null,
+    );
+
+    async function copySetupCode() {
+        if (!setupCode) return;
+
+        try {
+            await navigator.clipboard.writeText(setupCode);
+            toast.success('Setup code copied.');
+        } catch {
+            toast.error('Select the setup code and copy it.');
+        }
+    }
 </script>
 
 <AppHead title="Profile settings" />
@@ -101,5 +129,65 @@
         {/snippet}
     </Form>
 </div>
+
+{#if user.email_verified_at}
+    <section class="flex flex-col gap-4">
+        <Heading
+            variant="small"
+            title="Save to Slipbox"
+            description="Save links from the iPhone share sheet."
+        />
+
+        {#if setupCode}
+            <div class="grid gap-2">
+                <Label for="shortcut-setup-code">Shortcut setup code</Label>
+                <Input
+                    id="shortcut-setup-code"
+                    value={setupCode}
+                    readonly
+                    class="font-mono"
+                />
+                <p class="text-sm text-muted-foreground">
+                    Copy this code, open the shortcut on your iPhone, and paste
+                    it when asked. The code appears once.
+                </p>
+                <div class="flex flex-wrap gap-2">
+                    <Button onclick={copySetupCode}>Copy setup code</Button>
+                    <Button asChild variant="outline">
+                        {#snippet children({ class: buttonClass })}
+                            <a
+                                class={buttonClass}
+                                href={downloadShortcut.url()}>Download shortcut</a
+                            >
+                        {/snippet}
+                    </Button>
+                </div>
+            </div>
+        {:else}
+            {#if hasShortcutToken}
+                <p class="text-sm text-muted-foreground">
+                    Generating a new code disconnects your current shortcut.
+                </p>
+            {/if}
+            <Form {...createShortcutToken.form()} options={{ preserveScroll: true }}>
+                {#snippet children({ processing })}
+                    <Button type="submit" disabled={processing}>
+                        {hasShortcutToken ? 'Generate new setup code' : 'Generate setup code'}
+                    </Button>
+                {/snippet}
+            </Form>
+        {/if}
+
+        {#if hasShortcutToken}
+            <Form {...revokeShortcutToken.form()} options={{ preserveScroll: true }}>
+                {#snippet children({ processing })}
+                    <Button type="submit" variant="outline" disabled={processing}>
+                        Revoke shortcut access
+                    </Button>
+                {/snippet}
+            </Form>
+        {/if}
+    </section>
+{/if}
 
 <DeleteUser />

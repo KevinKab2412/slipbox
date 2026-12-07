@@ -1,0 +1,32 @@
+// Build with cherri resources/save-to-slipbox.cherri --share=anyone --derive-uuids
+#define name Save to Slipbox
+#define glyph bookmark
+#define color teal
+#define inputs url, text, webpage
+#define from sharesheet
+#define noinput stopwith "Share a link from Safari or YouTube to save it to Slipbox."
+
+#include 'actions/text'
+#include 'actions/web'
+
+#question setupCode "Paste the setup code from Slipbox → Settings → Profile." ""
+
+const code = text(setupCode)
+const parts = splitText(code, "|")
+const endpoint = getFirstItem(parts)
+const token = getLastItem(parts)
+
+const links = getURLs(ShortcutInput)
+const link = getFirstItem(links)
+if !link {
+    showNotification("No link was shared.", "Save to Slipbox", false)
+    stop()
+}
+
+const response = jsonRequest("{endpoint}", "POST", {"url": "{link}"}, {
+    "Accept": "application/json",
+    "Authorization": "Bearer {token}"
+})
+const result = getDictionary(response)
+const message = getValue(result, "message")
+showNotification("{message}", "Save to Slipbox", false)

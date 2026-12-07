@@ -31,7 +31,13 @@ class ClipUrlRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
-        $url = YouTube::expandChannelShorthand(trim((string) $this->input('url')));
+        $input = $this->input('url');
+
+        if (! is_string($input)) {
+            return;
+        }
+
+        $url = YouTube::expandChannelShorthand(trim($input));
 
         if ($url !== '' && ! preg_match('#^[a-z][a-z0-9+.-]*://#i', $url) && str_contains($url, '.')) {
             $url = 'https://'.$url;
