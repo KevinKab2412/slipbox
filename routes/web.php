@@ -25,6 +25,7 @@ Route::inertia('/', 'Welcome')->name('home');
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('dashboard', HomeController::class)->name('dashboard');
     Route::get('library', LibraryController::class)->name('library');
+    Route::inertia('quick-thought', 'QuickThought')->name('quick-thought');
 
     Route::post('items', [ItemController::class, 'store'])->name('items.store');
     Route::get('items/{item}', [ItemController::class, 'show'])->name('items.show');
