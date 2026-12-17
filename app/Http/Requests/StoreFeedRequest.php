@@ -2,11 +2,13 @@
 
 namespace App\Http\Requests;
 
-use App\Services\YouTube\YouTube;
+use App\Http\Requests\Concerns\NormalizesUrlInput;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StoreFeedRequest extends FormRequest
 {
+    use NormalizesUrlInput;
+
     /**
      * @return array<string, array<int, string>>
      */
@@ -29,12 +31,6 @@ class StoreFeedRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
-        $url = YouTube::expandChannelShorthand(trim((string) $this->input('url')));
-
-        if ($url !== '' && ! preg_match('#^[a-z][a-z0-9+.-]*://#i', $url) && str_contains($url, '.')) {
-            $url = 'https://'.$url;
-        }
-
-        $this->merge(['url' => $url]);
+        $this->merge(['url' => self::normalizeUrl((string) $this->input('url'))]);
     }
 }

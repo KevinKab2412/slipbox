@@ -2,11 +2,13 @@
 
 namespace App\Http\Requests;
 
-use App\Services\YouTube\YouTube;
+use App\Http\Requests\Concerns\NormalizesUrlInput;
 use Illuminate\Foundation\Http\FormRequest;
 
 class ClipUrlRequest extends FormRequest
 {
+    use NormalizesUrlInput;
+
     /**
      * @return array<string, array<int, string>>
      */
@@ -37,12 +39,6 @@ class ClipUrlRequest extends FormRequest
             return;
         }
 
-        $url = YouTube::expandChannelShorthand(trim($input));
-
-        if ($url !== '' && ! preg_match('#^[a-z][a-z0-9+.-]*://#i', $url) && str_contains($url, '.')) {
-            $url = 'https://'.$url;
-        }
-
-        $this->merge(['url' => $url]);
+        $this->merge(['url' => self::normalizeUrl($input)]);
     }
 }

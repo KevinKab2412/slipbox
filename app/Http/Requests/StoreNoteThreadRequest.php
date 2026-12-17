@@ -15,13 +15,21 @@ class StoreNoteThreadRequest extends FormRequest
      */
     public function rules(): array
     {
+        return self::rulesFor($this->enum('kind', ThreadKind::class));
+    }
+
+    /**
+     * @return array<string, ValidationRule|array<mixed>|string>
+     */
+    public static function rulesFor(?ThreadKind $kind): array
+    {
         return [
             'kind' => ['required', new Enum(ThreadKind::class)],
             'quote' => ['required', 'string', 'max:4000'],
             'prefix' => ['nullable', 'string', 'max:200'],
             'suffix' => ['nullable', 'string', 'max:200'],
             'position' => ['required', 'integer', 'min:0'],
-            'question' => [Rule::requiredIf(fn (): bool => $this->enum('kind', ThreadKind::class) === ThreadKind::Ask), 'nullable', 'string', 'max:1000'],
+            'question' => [Rule::requiredIf($kind === ThreadKind::Ask), 'nullable', 'string', 'max:1000'],
             'automatic' => ['boolean'],
         ];
     }
