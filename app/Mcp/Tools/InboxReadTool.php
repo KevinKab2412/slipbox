@@ -18,7 +18,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsOpenWorld;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('inbox_read')]
-#[Description('Read the Inbox: fleeting notes (quick captures) waiting to be developed into notes, turned into project actions or let go, oldest first. Returns those to review now, those set aside for later, and my projects (for inbox_write action=to_task).')]
+#[Description('Read the Inbox: fleeting notes (quick captures) waiting to be developed into notes, turned into project actions or let go, oldest first. Returns those to review now, those set aside for later, and Kevin\'s projects (for inbox_write action=to_task).')]
 #[IsReadOnly]
 #[IsIdempotent]
 #[IsOpenWorld(false)]

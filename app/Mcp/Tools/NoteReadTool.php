@@ -21,7 +21,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsOpenWorld;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('note_read')]
-#[Description('Read the slip-box\'s notes (each states one idea in my own words, starts as a draft and is filed once it has a title, an idea and a place next to another note). action=list returns notes, drafts first then newest. action=show returns one note with what it still needs for filing, its neighbourhood (the note it goes under, before and after it, beside it, its connections and backlinks, with link ids), the passages it draws on, its open margin threads and, for an unfinished draft, filed notes it might sit near. action=search finds notes, Literature notes, projects, sources and Inbox captures by their words (q; only=notes or only=material narrows it; except leaves one note out).')]
+#[Description('Read the slip-box\'s notes (each states one idea in Kevin\'s own words, starts as a draft and is filed once it has a title, an idea and a place next to another note). action=list returns notes, drafts first then newest. action=show returns one note with what it still needs for filing, its neighbourhood (the note it goes under, before and after it, beside it, its connections and backlinks, with link ids), the passages it draws on, its open margin threads and, for an unfinished draft, filed notes it might sit near. action=search finds notes, Literature notes, projects, sources and Inbox captures by their words (q; only=notes or only=material narrows it; except leaves one note out).')]
 #[IsReadOnly]
 #[IsIdempotent]
 #[IsOpenWorld(false)]

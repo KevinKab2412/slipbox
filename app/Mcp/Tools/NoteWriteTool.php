@@ -146,7 +146,7 @@ class NoteWriteTool extends SlipboxTool
             'to_note_id' => $schema->integer()->description('For link: the note to link to.'),
             'relation' => $schema->string()->enum(array_column(NoteRelation::cases(), 'value'))->description('For link: how the note relates to the other.'),
             'reason' => $schema->string()->max(280)->description('For link: why, in one sentence. Required for connections.'),
-            'enabled' => $schema->boolean()->description('For set_nudges: whether the margin may nudge while I write.'),
+            'enabled' => $schema->boolean()->description('For set_nudges: whether the margin may nudge while Kevin writes.'),
             'thread_id' => $schema->integer()->description('For resolve_thread: the margin thread.'),
         ];
     }

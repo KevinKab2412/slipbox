@@ -16,7 +16,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsDestructive;
 use Laravel\Mcp\Server\Tools\Annotations\IsOpenWorld;
 
 #[Name('literature_write')]
-#[Description('Edit a Literature note: replace its title and/or summary (body), and/or what I made of one of its passages (reference: id plus point, context, response). New Literature notes start from a highlight: highlight_write action=save_to_literature. To develop one into a note, use note_write action=develop_literature.')]
+#[Description('Edit a Literature note: replace its title and/or summary (body), and/or what Kevin made of one of its passages (reference: id plus point, context, response). New Literature notes start from a highlight: highlight_write action=save_to_literature. To develop one into a note, use note_write action=develop_literature.')]
 #[IsDestructive(false)]
 #[IsOpenWorld(false)]
 class LiteratureWriteTool extends SlipboxTool

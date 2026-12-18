@@ -21,7 +21,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsDestructive;
 use Laravel\Mcp\Server\Tools\Annotations\IsOpenWorld;
 
 #[Name('margin_ai_ask')]
-#[Description('Ask the margin, Slipbox\'s AI reader, about a passage of a note. Every call is a paid Anthropic model call. The margin questions my thinking and never writes the note; its reply is kept in a thread beside the note. action=start opens a thread on a passage of a note (quote is the passage, position its character offset in the body): kind=question asks what I should ask myself, kind=ask puts my own question, kind=nudge may answer with nothing (outcome silent). action=reply answers the margin in an open thread and returns its reply.')]
+#[Description('Ask the margin, Slipbox\'s AI reader, about a passage of a note. Every call is a paid Anthropic model call. The margin questions Kevin\'s thinking and never writes the note; its reply is kept in a thread beside the note. action=start opens a thread on a passage of a note (quote is the passage, position its character offset in the body): kind=question asks the margin for a question Kevin should consider, kind=ask puts Kevin\'s own question, kind=nudge may answer with nothing (outcome silent). action=reply answers the margin in an open thread and returns its reply.')]
 #[IsDestructive(false)]
 #[IsOpenWorld]
 class MarginAiAskTool extends SlipboxTool
@@ -83,9 +83,9 @@ class MarginAiAskTool extends SlipboxTool
             'prefix' => $schema->string()->max(200)->description('For start: the text just before the passage.'),
             'suffix' => $schema->string()->max(200)->description('For start: the text just after the passage.'),
             'position' => $schema->integer()->min(0)->description('For start: the passage\'s character offset in the note body.'),
-            'question' => $schema->string()->max(1000)->description('For start with kind=ask: my question.'),
+            'question' => $schema->string()->max(1000)->description('For start with kind=ask: Kevin\'s question.'),
             'thread_id' => $schema->integer()->description('For reply: the open margin thread.'),
-            'body' => $schema->string()->max(1000)->description('For reply: what I say to the margin.'),
+            'body' => $schema->string()->max(1000)->description('For reply: what Kevin says to the margin.'),
         ];
     }
 }

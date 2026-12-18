@@ -27,7 +27,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsDestructive;
 use Laravel\Mcp\Server\Tools\Annotations\IsOpenWorld;
 
 #[Name('item_write')]
-#[Description('Save and edit library items. action=clip saves a URL to the top of the library and queues fetching its content (a YouTube channel URL subscribes to its feed instead; saving a deleted or archived link brings it back). action=update moves an item (location library or archive) and/or replaces my note on it and/or merges source_overview sections (capture, questions, follow_up). action=save_transcript stores a pasted transcript for a video. action=retry_transcript queues another try at a video transcript that could not be found. action=refetch queues fetching an item\'s full content when it still needs it.')]
+#[Description('Save and edit library items. action=clip saves a URL to the top of the library and queues fetching its content (a YouTube channel URL subscribes to its feed instead; saving a deleted or archived link brings it back). action=update moves an item (location library or archive) and/or replaces Kevin\'s note on it and/or merges source_overview sections (capture, questions, follow_up). action=save_transcript stores a pasted transcript for a video. action=retry_transcript queues another try at a video transcript that could not be found. action=refetch queues fetching an item\'s full content when it still needs it.')]
 #[IsDestructive(false)]
 #[IsOpenWorld]
 class ItemWriteTool extends SlipboxTool
@@ -139,7 +139,7 @@ class ItemWriteTool extends SlipboxTool
             'url' => $schema->string()->max(2048)->description('For clip: the web address. A bare example.com/post gets https:// added.'),
             'title' => $schema->string()->max(1000)->description('For clip: an optional title, used until the page is fetched.'),
             'location' => $schema->string()->enum(array_column(ItemLocation::cases(), 'value'))->description('For update: move the item to the library or the archive.'),
-            'note' => $schema->string()->max(20000)->nullable()->description('For update: replaces my note on the item; null clears it.'),
+            'note' => $schema->string()->max(20000)->nullable()->description('For update: replaces Kevin\'s note on the item; null clears it.'),
             'source_overview' => $schema->object([
                 'capture' => $schema->string()->max(20000)->nullable(),
                 'questions' => $schema->string()->max(20000)->nullable(),

@@ -16,7 +16,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsOpenWorld;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('literature_read')]
-#[Description('Read Literature notes: notes about one source, each holding saved passages from it with what I made of them (point, context, response). action=list returns them, most recently edited first, with their source and passages. action=show returns one with its passages and the notes developed from it.')]
+#[Description('Read Literature notes: notes about one source, each holding saved passages from it with what Kevin made of them (point, context, response). action=list returns them, most recently edited first, with their source and passages. action=show returns one with its passages and the notes developed from it.')]
 #[IsReadOnly]
 #[IsIdempotent]
 #[IsOpenWorld(false)]

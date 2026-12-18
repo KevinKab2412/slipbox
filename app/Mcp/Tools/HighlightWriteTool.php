@@ -105,13 +105,13 @@ class HighlightWriteTool extends SlipboxTool
             'prefix' => $schema->string()->max(255)->description('For create: the text just before the quote.'),
             'suffix' => $schema->string()->max(255)->description('For create: the text just after the quote.'),
             'position' => $schema->integer()->min(0)->description('For create: the quote\'s character offset in the item\'s text.'),
-            'note' => $schema->string()->max(20000)->nullable()->description('For create and update_note: my note on the highlight.'),
+            'note' => $schema->string()->max(20000)->nullable()->description('For create and update_note: Kevin\'s note on the highlight.'),
             'note_id' => $schema->integer()->description('For save_to_literature: an existing Literature note about the same item. Leave out to start a new one.'),
             'title' => $schema->string()->max(200)->description('For save_to_literature: the new Literature note\'s title (required without note_id).'),
             'body' => $schema->string()->max(20000)->description('For save_to_literature: the new Literature note\'s summary.'),
             'point' => $schema->string()->max(20000)->description('For save_to_literature: the author\'s point in this passage.'),
             'context' => $schema->string()->max(20000)->description('For save_to_literature: the context around the passage.'),
-            'response' => $schema->string()->max(20000)->description('For save_to_literature: my response to the passage.'),
+            'response' => $schema->string()->max(20000)->description('For save_to_literature: Kevin\'s response to the passage.'),
         ];
     }
 }

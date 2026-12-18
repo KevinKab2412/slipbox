@@ -23,7 +23,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsDestructive;
 use Laravel\Mcp\Server\Tools\Annotations\IsOpenWorld;
 
 #[Name('inbox_write')]
-#[Description('Work the Inbox of fleeting notes. action=capture keeps a quick thought in the Inbox (body; item_id ties it to a library item). action=develop turns a capture into a draft note, keeping the capture beside an empty draft to be written in my own words. action=set_aside moves a capture to later; action=restore brings it back. action=to_task turns a capture into an action (body) on a project (project_id), taking it out of the Inbox.')]
+#[Description('Work the Inbox of fleeting notes. action=capture keeps a quick thought in the Inbox (body; item_id ties it to a library item). action=develop turns a capture into a draft note, keeping the capture beside an empty draft to be written in Kevin\'s own words. action=set_aside moves a capture to later; action=restore brings it back. action=to_task turns a capture into an action (body) on a project (project_id), taking it out of the Inbox.')]
 #[IsDestructive(false)]
 #[IsOpenWorld(false)]
 class InboxWriteTool extends SlipboxTool

@@ -40,7 +40,7 @@ class KeywordIndexWriteTool extends SlipboxTool
     public function schema(JsonSchema $schema): array
     {
         return [
-            'keyword' => $schema->string()->max(60)->required()->description('The word I would search for later.'),
+            'keyword' => $schema->string()->max(60)->required()->description('The word Kevin would search for later.'),
             'note_id' => $schema->integer()->required()->description('The note it leads to.'),
         ];
     }

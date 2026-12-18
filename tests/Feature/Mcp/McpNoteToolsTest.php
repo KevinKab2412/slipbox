@@ -484,3 +484,13 @@ it('cleans arguments the way the web app cleans form input', function () {
 
     expect($project->fresh()->getRawOriginal('due_date'))->toBeNull();
 });
+
+it('describes every tool in the third person so the agent never reads Kevin\'s words as its own', function () {
+    $tools = (new ReflectionClass(SlipboxServer::class))->getProperty('tools')->getDefaultValue();
+
+    foreach ($tools as $tool) {
+        $text = json_encode(app($tool)->toArray(), JSON_UNESCAPED_SLASHES);
+
+        expect(preg_match('/\\b(I|my|me|myself|mine)\\b/', (string) $text))->toBe(0, "{$tool} uses first person");
+    }
+});
