@@ -68,13 +68,14 @@ composer setup
 
 Then edit `.env`:
 
-| Variable               | Purpose                                                                                                                                            |
-| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `LOGIN_ALLOWED_EMAILS` | Comma-separated emails allowed to register and sign in. **An empty list blocks every sign-in**, so set this first.                                 |
-| `ANTHROPIC_API_KEY`    | Enables the margin. Optional.                                                                                                                      |
-| `YT_DLP_PATH`          | Path to `yt-dlp`. Leave empty to find it on your `PATH` or in `~/.local/bin`.                                                                      |
-| `MCP_BEARER_TOKEN`     | A long random secret for the MCP endpoint at `/mcp/slipbox`, which lets an agent such as Hermes use Slipbox. Leave empty to keep the endpoint off. |
-| `MCP_USER_EMAIL`       | The account the MCP endpoint acts as. It must also be in `LOGIN_ALLOWED_EMAILS` and verified.                                                      |
+| Variable               | Purpose                                                                                                                                                                                       |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `LOGIN_ALLOWED_EMAILS` | Comma-separated emails allowed to register and sign in. **An empty list blocks every sign-in**, so set this first.                                                                            |
+| `ANTHROPIC_API_KEY`    | Enables the margin. Optional.                                                                                                                                                                 |
+| `YT_DLP_PATH`          | Path to `yt-dlp`. Leave empty to find it on your `PATH` or in `~/.local/bin`.                                                                                                                 |
+| `MCP_USER_EMAIL`       | The one account that may connect an agent such as Hermes to the MCP endpoint at `/mcp/slipbox`. It must also be in `LOGIN_ALLOWED_EMAILS` and verified. Leave empty to keep the endpoint off. |
+| `PASSPORT_PRIVATE_KEY` | Signs the agents' sign-in tokens. Make a pair with `php artisan passport:keys`, then paste both keys into the environment. Keep the private key secret.                                       |
+| `PASSPORT_PUBLIC_KEY`  | Checks those tokens.                                                                                                                                                                          |
 
 Start the app:
 
@@ -91,6 +92,19 @@ php artisan schedule:work
 ```
 
 You can refresh feeds by hand with `php artisan feeds:refresh`, or from the Manage feeds page.
+
+## Connecting an agent
+
+An agent such as Hermes uses Slipbox through the MCP endpoint at `/mcp/slipbox`. It signs in with OAuth
+(Laravel Passport), so there is no shared secret to copy around:
+
+1. Point the agent at `https://<your-app>/mcp/slipbox`. Its first request gets a 401 that says where to sign in.
+2. The agent registers itself and opens Slipbox in your browser. Sign in as `MCP_USER_EMAIL` and approve it.
+3. The agent keeps a token for one hour and renews it for up to 90 days while it stays in use.
+
+Only agents that receive the sign-in callback on their own machine (`http://127.0.0.1` or
+`http://localhost`) can register. To disconnect every agent at once, for example after losing a laptop, run
+`php artisan mcp:revoke`.
 
 ## Tests and checks
 

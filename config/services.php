@@ -29,12 +29,11 @@ return [
     ],
 
     /*
-    | The MCP endpoint at /mcp/slipbox lets one agent act as one Slipbox user. The bearer token is a long
-    | random secret; leaving it empty turns the endpoint off. The user must also be on LOGIN_ALLOWED_EMAILS
-    | and have a verified email address.
+    | The MCP endpoint at /mcp/slipbox accepts Passport tokens that this one account approved in the browser.
+    | Leaving it empty turns the endpoint off. The account must also be on LOGIN_ALLOWED_EMAILS and have a
+    | verified email address.
     */
     'mcp' => [
-        'bearer_token' => (string) env('MCP_BEARER_TOKEN', ''),
         'user_email' => (string) env('MCP_USER_EMAIL', ''),
     ],
 

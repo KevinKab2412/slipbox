@@ -2,10 +2,10 @@
 
 use App\Mcp\Servers\SlipboxServer;
 use App\Models\User;
+use Laravel\Passport\Passport;
 
 beforeEach(function () {
     config([
-        'services.mcp.bearer_token' => 'private-mcp-token',
         'services.mcp.user_email' => 'kevin@example.test',
         'fortify.login_allowed_emails' => 'kevin@example.test',
     ]);
@@ -24,51 +24,64 @@ function mcpInitialize(): array
     return mcpCall('initialize', ['protocolVersion' => '2025-11-25', 'capabilities' => [], 'clientInfo' => ['name' => 'test', 'version' => '1']]);
 }
 
-it('refuses a request without a bearer token', function () {
+it('asks an agent without a token to sign in, and says where', function () {
     User::factory()->create(['email' => 'kevin@example.test']);
 
-    $this->postJson('/mcp/slipbox', mcpInitialize())->assertUnauthorized()->assertExactJson(['message' => 'Unauthorized.']);
+    $response = $this->postJson('/mcp/slipbox', mcpInitialize())->assertUnauthorized();
+
+    expect($response->headers->get('WWW-Authenticate'))
+        ->toContain('Bearer')
+        ->toContain('resource_metadata="'.url('/.well-known/oauth-protected-resource/mcp/slipbox').'"');
 });
 
-it('refuses a wrong bearer token', function () {
+it('refuses a token that is not a Passport token', function () {
     User::factory()->create(['email' => 'kevin@example.test']);
 
     $this->withToken('another-token')->postJson('/mcp/slipbox', mcpInitialize())->assertUnauthorized();
 });
 
-it('stays closed while no token is configured', function () {
-    config(['services.mcp.bearer_token' => '']);
-    User::factory()->create(['email' => 'kevin@example.test']);
+it('refuses a token that was not approved for MCP use', function () {
+    Passport::actingAs(User::factory()->create(['email' => 'kevin@example.test']), [], 'api');
 
-    $this->withToken('')->postJson('/mcp/slipbox', mcpInitialize())->assertUnauthorized();
+    $this->postJson('/mcp/slipbox', mcpInitialize())->assertForbidden();
 });
 
-it('refuses the right token when the user may not sign in', function () {
+it('refuses every account but the configured owner', function () {
+    config(['fortify.login_allowed_emails' => 'kevin@example.test,someone@example.test']);
+    Passport::actingAs(User::factory()->create(['email' => 'someone@example.test']), ['mcp:use'], 'api');
+
+    $this->postJson('/mcp/slipbox', mcpInitialize())->assertForbidden();
+});
+
+it('stays closed while no owner is configured', function () {
+    config(['services.mcp.user_email' => '']);
+    Passport::actingAs(User::factory()->create(['email' => 'kevin@example.test']), ['mcp:use'], 'api');
+
+    $this->postJson('/mcp/slipbox', mcpInitialize())->assertForbidden();
+});
+
+it('refuses the owner once they may no longer sign in', function () {
     config(['fortify.login_allowed_emails' => 'someone-else@example.test']);
-    User::factory()->create(['email' => 'kevin@example.test']);
+    Passport::actingAs(User::factory()->create(['email' => 'kevin@example.test']), ['mcp:use'], 'api');
 
-    $this->withToken('private-mcp-token')->postJson('/mcp/slipbox', mcpInitialize())->assertUnauthorized();
+    $this->postJson('/mcp/slipbox', mcpInitialize())->assertForbidden();
 });
 
-it('refuses the right token when the user has not verified their email', function () {
-    User::factory()->unverified()->create(['email' => 'kevin@example.test']);
+it('refuses the owner while their email is unverified', function () {
+    Passport::actingAs(User::factory()->unverified()->create(['email' => 'kevin@example.test']), ['mcp:use'], 'api');
 
-    $this->withToken('private-mcp-token')->postJson('/mcp/slipbox', mcpInitialize())->assertUnauthorized();
+    $this->postJson('/mcp/slipbox', mcpInitialize())->assertForbidden();
 });
 
-it('refuses the right token when the user does not exist', function () {
-    $this->withToken('private-mcp-token')->postJson('/mcp/slipbox', mcpInitialize())->assertUnauthorized();
-});
+it('initializes and lists every tool in one page for the owner', function () {
+    Passport::actingAs(User::factory()->create(['email' => 'kevin@example.test']), ['mcp:use'], 'api');
 
-it('initializes and lists every tool in one page with the right token', function () {
-    User::factory()->create(['email' => 'kevin@example.test']);
-
-    $this->withToken('private-mcp-token')->postJson('/mcp/slipbox', mcpInitialize())
+    $this->postJson('/mcp/slipbox', mcpInitialize())
         ->assertOk()
         ->assertJsonPath('result.protocolVersion', '2025-11-25')
         ->assertJsonPath('result.serverInfo.name', 'Slipbox');
 
-    $tools = $this->withToken('private-mcp-token')
+    $tools = $this
         ->withHeader('MCP-Protocol-Version', '2025-11-25')
         ->postJson('/mcp/slipbox', mcpCall('tools/list', id: 2))
         ->assertOk()
@@ -104,16 +117,34 @@ it('initializes and lists every tool in one page with the right token', function
     }
 });
 
-it('acts as the configured user through a tool call', function () {
+it('acts as the owner through a tool call', function () {
     $owner = User::factory()->create(['email' => 'kevin@example.test']);
+    Passport::actingAs($owner, ['mcp:use'], 'api');
     $owner->notes()->create(['type' => 'fleeting', 'body' => 'Mine']);
     User::factory()->create()->notes()->create(['type' => 'fleeting', 'body' => 'Not mine']);
 
-    $this->withToken('private-mcp-token')
+    $this
         ->withHeader('MCP-Protocol-Version', '2025-11-25')
         ->postJson('/mcp/slipbox', mcpCall('tools/call', ['name' => 'inbox_read', 'arguments' => []], 3))
         ->assertOk()
         ->assertJsonPath('result.isError', false)
         ->assertJsonPath('result.structuredContent.now.0.body', 'Mine')
         ->assertJsonCount(1, 'result.structuredContent.now');
+});
+
+it('refuses the owner\'s browser session cookie, so only an approved agent can call it', function () {
+    $owner = User::factory()->create(['email' => 'kevin@example.test']);
+
+    $this->actingAs($owner)->withSession(['_token' => 'session-csrf']);
+    $cookie = collect($this->post('/oauth/token/refresh', ['_token' => 'session-csrf'])->assertOk()->headers->getCookies())
+        ->first(fn ($cookie) => $cookie->getName() === 'laravel_token');
+    expect($cookie)->not->toBeNull();
+
+    auth()->forgetGuards();
+    $this->call('POST', '/mcp/slipbox', [], ['laravel_token' => $cookie->getValue()], [], [
+        'HTTP_X_CSRF_TOKEN' => 'session-csrf',
+        'CONTENT_TYPE' => 'application/json',
+        'HTTP_ACCEPT' => 'application/json, text/event-stream',
+        'HTTP_MCP_PROTOCOL_VERSION' => '2025-11-25',
+    ], (string) json_encode(mcpCall('tools/list')))->assertForbidden();
 });
