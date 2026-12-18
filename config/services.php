@@ -28,6 +28,16 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
+    /*
+    | The MCP endpoint at /mcp/slipbox lets one agent act as one Slipbox user. The bearer token is a long
+    | random secret; leaving it empty turns the endpoint off. The user must also be on LOGIN_ALLOWED_EMAILS
+    | and have a verified email address.
+    */
+    'mcp' => [
+        'bearer_token' => (string) env('MCP_BEARER_TOKEN', ''),
+        'user_email' => (string) env('MCP_USER_EMAIL', ''),
+    ],
+
     'yt_dlp' => [
         'path' => env('YT_DLP_PATH'),
     ],

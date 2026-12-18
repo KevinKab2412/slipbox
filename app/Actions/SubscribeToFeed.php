@@ -2,14 +2,13 @@
 
 namespace App\Actions;
 
+use App\Actions\Feeds\FeedSubscription;
 use App\Models\User;
 use App\Services\Feeds\FeedDiscovery;
 use App\Services\Feeds\FeedImporter;
 use App\Services\Feeds\FeedNotFoundException;
-use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
-use Inertia\Inertia;
 
 /**
  * Finds the feed behind what the user entered, follows it, and imports its latest entries into the library.
@@ -21,7 +20,7 @@ class SubscribeToFeed
     /**
      * @throws ValidationException when no feed can be found
      */
-    public function handle(User $user, string $input): RedirectResponse
+    public function handle(User $user, string $input): FeedSubscription
     {
         try {
             ['url' => $url, 'feed' => $parsed] = $this->discovery->discover($input);
@@ -32,9 +31,7 @@ class SubscribeToFeed
         $feed = $user->feeds()->firstWhere('url', $url);
 
         if ($feed !== null) {
-            Inertia::flash('toast', ['type' => 'info', 'message' => 'You already follow '.$feed->title.'.']);
-
-            return to_route('feeds.show', $feed);
+            return new FeedSubscription($feed, alreadyFollowing: true, libraryCount: $feed->libraryItems()->count());
         }
 
         $feed = $user->feeds()->create([
@@ -45,10 +42,7 @@ class SubscribeToFeed
         ]);
 
         $this->importer->import($feed, $parsed);
-        $count = $feed->libraryItems()->count();
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => 'Subscribed to '.$feed->title.' ('.$count.' items).']);
-
-        return to_route('feeds.show', $feed);
+        return new FeedSubscription($feed, alreadyFollowing: false, libraryCount: $feed->libraryItems()->count());
     }
 }

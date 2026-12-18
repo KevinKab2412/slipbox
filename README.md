@@ -28,7 +28,7 @@ Material moves through the app in the same order the method describes:
 ### Notes
 
 - Four note types: fleeting, literature, atomic and project.
-- Links that carry meaning. A note can sit *up*, *next* or *same* relative to another in a line of thought, or connect to it as *supports*, *challenges*, *qualifies*, *extends* or *parallels*. Connections always record a reason.
+- Links that carry meaning. A note can sit _up_, _next_ or _same_ relative to another in a line of thought, or connect to it as _supports_, _challenges_, _qualifies_, _extends_ or _parallels_. Connections always record a reason.
 - An Index of keywords that gives you ways into the slip-box, plus a view of loose ends.
 - Search across notes with ⌘K.
 - A Markdown editor built on Tiptap.
@@ -68,11 +68,13 @@ composer setup
 
 Then edit `.env`:
 
-| Variable | Purpose |
-| --- | --- |
-| `LOGIN_ALLOWED_EMAILS` | Comma-separated emails allowed to register and sign in. **An empty list blocks every sign-in**, so set this first. |
-| `ANTHROPIC_API_KEY` | Enables the margin. Optional. |
-| `YT_DLP_PATH` | Path to `yt-dlp`. Leave empty to find it on your `PATH` or in `~/.local/bin`. |
+| Variable               | Purpose                                                                                                                                            |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `LOGIN_ALLOWED_EMAILS` | Comma-separated emails allowed to register and sign in. **An empty list blocks every sign-in**, so set this first.                                 |
+| `ANTHROPIC_API_KEY`    | Enables the margin. Optional.                                                                                                                      |
+| `YT_DLP_PATH`          | Path to `yt-dlp`. Leave empty to find it on your `PATH` or in `~/.local/bin`.                                                                      |
+| `MCP_BEARER_TOKEN`     | A long random secret for the MCP endpoint at `/mcp/slipbox`, which lets an agent such as Hermes use Slipbox. Leave empty to keep the endpoint off. |
+| `MCP_USER_EMAIL`       | The account the MCP endpoint acts as. It must also be in `LOGIN_ALLOWED_EMAILS` and verified.                                                      |
 
 Start the app:
 

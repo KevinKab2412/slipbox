@@ -2,6 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Margin\MarginOutcome;
+use App\Actions\Margin\MarginTurn;
+use App\Actions\Margin\ReplyInMarginThread;
+use App\Actions\Margin\ResolveMarginThread;
+use App\Actions\Margin\SetMarginNudges;
+use App\Actions\Margin\StartMarginThread;
 use App\Ai\Agents\MarginAgent;
 use App\Enums\NoteType;
 use App\Enums\ThreadKind;
@@ -12,7 +18,6 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
-use Throwable;
 
 /**
  * Conversations in a note's margin. The margin's replies are stored here, beside the note, and are
@@ -21,113 +26,53 @@ use Throwable;
 class NoteThreadController extends Controller
 {
     /**
-     * How long an automatic nudge waits after the last one before it may speak again.
-     */
-    private const int NudgeCooldownMinutes = 3;
-
-    /**
      * Start a thread about a passage: a ⌘↵ question, an Ask, or a nudge that may stay silent.
      */
-    public function store(StoreNoteThreadRequest $request, Note $note): RedirectResponse
+    public function store(StoreNoteThreadRequest $request, Note $note, StartMarginThread $startThread): RedirectResponse
     {
         Gate::authorize('update', $note);
 
         abort_unless($note->type === NoteType::Atomic, 404);
 
-        $kind = $request->enum('kind', ThreadKind::class) ?? ThreadKind::Question;
         $automatic = $request->boolean('automatic');
+        $turn = $startThread->handle(
+            $note,
+            kind: $request->enum('kind', ThreadKind::class) ?? ThreadKind::Question,
+            quote: $request->validated('quote'),
+            prefix: $request->validated('prefix'),
+            suffix: $request->validated('suffix'),
+            position: $request->integer('position'),
+            question: $request->validated('question'),
+            automatic: $automatic,
+        );
 
-        if ($automatic && ! $this->mayNudge($note)) {
-            return back();
+        if ($turn->outcome === MarginOutcome::Silent && ! $automatic) {
+            Inertia::flash('toast', ['type' => 'info', 'message' => $turn->outcome->message()]);
         }
 
-        if (! self::isConfigured()) {
-            return $this->failed('The margin needs an ANTHROPIC_API_KEY in .env before it can answer.');
-        }
-
-        $prompt = match ($kind) {
-            ThreadKind::Question => 'Here is what I just wrote. What should I ask myself about it?',
-            ThreadKind::Ask => trim((string) $request->validated('question')),
-            ThreadKind::Nudge => 'Is anything here worth a question?',
-        };
-
-        $agent = new MarginAgent($note, $kind, trim((string) $request->validated('quote')));
-
-        try {
-            $reply = trim((string) $agent->prompt($prompt));
-        } catch (Throwable $exception) {
-            report($exception);
-
-            return $this->failed('The margin couldn\'t answer just now. Try again in a moment.');
-        }
-
-        if ($kind === ThreadKind::Nudge && ($reply === '' || str_starts_with($reply, MarginAgent::Silent))) {
-            if (! $automatic) {
-                Inertia::flash('toast', ['type' => 'info', 'message' => 'Nothing worth asking here yet. Keep writing.']);
-            }
-
-            return back();
-        }
-
-        $thread = $note->threads()->create([
-            'kind' => $kind,
-            'quote' => trim((string) $request->validated('quote')),
-            'prefix' => (string) $request->validated('prefix'),
-            'suffix' => (string) $request->validated('suffix'),
-            'position' => $request->integer('position'),
-        ]);
-
-        $thread->messages()->createMany([
-            ['role' => 'user', 'content' => $prompt],
-            ['role' => 'assistant', 'content' => $reply],
-        ]);
-
-        return back();
+        return $this->respond($turn);
     }
 
     /**
      * Answer the margin and hear back.
      */
-    public function reply(Request $request, NoteThread $thread): RedirectResponse
+    public function reply(Request $request, NoteThread $thread, ReplyInMarginThread $reply): RedirectResponse
     {
         Gate::authorize('update', $thread->note);
 
-        $validated = $request->validate([
-            'body' => ['required', 'string', 'max:1000'],
-        ]);
+        $validated = $request->validate(ReplyInMarginThread::rules());
 
-        if (! self::isConfigured()) {
-            return $this->failed('The margin needs an ANTHROPIC_API_KEY in .env before it can answer.');
-        }
-
-        $body = trim($validated['body']);
-
-        try {
-            $reply = trim((string) MarginAgent::forThread($thread)->prompt($body));
-        } catch (Throwable $exception) {
-            report($exception);
-
-            return $this->failed('The margin couldn\'t answer just now. Try again in a moment.');
-        }
-
-        $thread->messages()->createMany([
-            ['role' => 'user', 'content' => $body],
-            ['role' => 'assistant', 'content' => $reply],
-        ]);
-
-        $thread->touch();
-
-        return back();
+        return $this->respond($reply->handle($thread, $validated['body']));
     }
 
     /**
      * Put a thread away once it has done its job, or dismiss a nudge.
      */
-    public function resolve(NoteThread $thread): RedirectResponse
+    public function resolve(NoteThread $thread, ResolveMarginThread $resolve): RedirectResponse
     {
         Gate::authorize('update', $thread->note);
 
-        $thread->update(['resolved_at' => now()]);
+        $resolve->handle($thread);
 
         return back();
     }
@@ -135,44 +80,29 @@ class NoteThreadController extends Controller
     /**
      * Let the margin nudge me while I write, or keep it quiet until I ask.
      */
-    public function nudges(Request $request, Note $note): RedirectResponse
+    public function nudges(Request $request, Note $note, SetMarginNudges $setNudges): RedirectResponse
     {
         Gate::authorize('update', $note);
 
         abort_unless($note->type === NoteType::Atomic, 404);
 
-        $validated = $request->validate([
-            'enabled' => ['required', 'boolean'],
-        ]);
+        $validated = $request->validate(SetMarginNudges::rules());
 
-        $note->update(['nudges_enabled' => $validated['enabled']]);
+        $setNudges->handle($note, (bool) $validated['enabled']);
 
         return back();
     }
 
     public static function isConfigured(): bool
     {
-        return filled(config('ai.providers.anthropic.key'));
+        return MarginAgent::isConfigured();
     }
 
-    /**
-     * Whether an automatic nudge may speak: nudges are on, none is open, and the last was a while ago.
-     */
-    private function mayNudge(Note $note): bool
+    private function respond(MarginTurn $turn): RedirectResponse
     {
-        if (! $note->nudges_enabled) {
-            return false;
+        if (in_array($turn->outcome, [MarginOutcome::NotConfigured, MarginOutcome::Failed], true)) {
+            Inertia::flash('toast', ['type' => 'error', 'message' => $turn->outcome->message()]);
         }
-
-        $nudges = $note->threads()->where('kind', ThreadKind::Nudge);
-
-        return ! (clone $nudges)->whereNull('resolved_at')->exists()
-            && ! (clone $nudges)->where('created_at', '>', now()->subMinutes(self::NudgeCooldownMinutes))->exists();
-    }
-
-    private function failed(string $message): RedirectResponse
-    {
-        Inertia::flash('toast', ['type' => 'error', 'message' => $message]);
 
         return back();
     }

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Actions\LinkNotes;
+use App\Actions\Notes\UnlinkNotes;
 use App\Enums\NoteRelation;
 use App\Enums\NoteType;
 use App\Http\Requests\StoreNoteLinkRequest;
@@ -35,11 +36,11 @@ class NoteLinkController extends Controller
         return back();
     }
 
-    public function destroy(NoteLink $link): RedirectResponse
+    public function destroy(NoteLink $link, UnlinkNotes $unlink): RedirectResponse
     {
         Gate::authorize('update', $link->from);
 
-        $link->delete();
+        $unlink->handle($link);
 
         return back();
     }

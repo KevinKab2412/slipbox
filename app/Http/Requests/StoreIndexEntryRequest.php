@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use App\Enums\NoteType;
 use App\Models\IndexEntry;
+use App\Models\User;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -13,7 +14,7 @@ class StoreIndexEntryRequest extends FormRequest
 {
     protected function prepareForValidation(): void
     {
-        $this->merge(['keyword' => trim((string) $this->input('keyword'))]);
+        $this->merge(['keyword' => self::normalizeKeyword($this->input('keyword'))]);
     }
 
     /**
@@ -21,7 +22,20 @@ class StoreIndexEntryRequest extends FormRequest
      */
     public function rules(): array
     {
-        $userId = $this->user()?->id;
+        return self::rulesFor($this->user(), $this->input('keyword'));
+    }
+
+    public static function normalizeKeyword(mixed $keyword): string
+    {
+        return trim(is_scalar($keyword) ? (string) $keyword : '');
+    }
+
+    /**
+     * @return array<string, ValidationRule|array<mixed>|string>
+     */
+    public static function rulesFor(?User $user, mixed $keyword): array
+    {
+        $userId = $user?->id;
 
         return [
             'keyword' => [
@@ -40,7 +54,7 @@ class StoreIndexEntryRequest extends FormRequest
                 'required',
                 'integer',
                 Rule::exists('notes', 'id')->where('user_id', $userId)->where('type', NoteType::Atomic->value),
-                Rule::unique('index_entries', 'note_id')->where('user_id', $userId)->where('keyword', $this->input('keyword')),
+                Rule::unique('index_entries', 'note_id')->where('user_id', $userId)->where('keyword', $keyword),
             ],
         ];
     }

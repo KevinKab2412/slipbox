@@ -43,6 +43,14 @@ class MarginAgent implements Agent, Conversational
         public array $history = [],
     ) {}
 
+    /**
+     * Whether the margin has an API key to answer with.
+     */
+    public static function isConfigured(): bool
+    {
+        return filled(config('ai.providers.anthropic.key'));
+    }
+
     public static function forThread(NoteThread $thread): self
     {
         $thread->loadMissing('note', 'messages');

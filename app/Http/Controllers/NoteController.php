@@ -2,24 +2,22 @@
 
 namespace App\Http\Controllers;
 
-use App\Actions\LinkNotes;
-use App\Enums\NoteRelation;
+use App\Actions\Notes\CreateNote;
+use App\Actions\Notes\DeleteNote;
+use App\Actions\Notes\DescribeNote;
+use App\Actions\Notes\DevelopLiteratureNote;
+use App\Actions\Notes\FileNote;
+use App\Actions\Notes\RemoveNoteReference;
+use App\Actions\Notes\UpdateNote;
 use App\Enums\NoteType;
-use App\Enums\ThreadKind;
 use App\Http\Requests\UpdateNoteRequest;
 use App\Http\Resources\NoteNeighbourhoodResource;
 use App\Http\Resources\NoteResource;
 use App\Models\Note;
 use App\Models\NoteReference;
-use App\Models\NoteThread;
-use App\Models\NoteThreadMessage;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Arr;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Validation\Rule;
-use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -46,66 +44,36 @@ class NoteController extends Controller
     /**
      * Start a draft, optionally titled, or continuing the line of thought after another note.
      */
-    public function store(Request $request, LinkNotes $linkNotes): RedirectResponse
+    public function store(Request $request, CreateNote $createNote): RedirectResponse
     {
-        $validated = $request->validate([
-            'title' => ['nullable', 'string', 'max:200'],
-            'after' => ['nullable', 'integer', Rule::exists('notes', 'id')->where('user_id', $request->user()->id)->where('type', NoteType::Atomic->value)],
-        ]);
-
-        $note = $request->user()->notes()->create([
-            'type' => NoteType::Atomic,
-            'title' => filled($validated['title'] ?? null) ? trim($validated['title']) : null,
-            'body' => Note::Template,
-        ]);
-
-        if (isset($validated['after'])) {
-            $linkNotes->handle($note, $request->user()->notes()->findOrFail($request->integer('after')), NoteRelation::Next, null);
-        }
+        $note = $createNote->handle($request->user(), $request->validate(CreateNote::rules($request->user())));
 
         return to_route('notes.show', $note);
     }
 
-    public function developLiterature(Request $request, Note $note): RedirectResponse
+    public function developLiterature(Request $request, Note $note, DevelopLiteratureNote $develop): RedirectResponse
     {
         Gate::authorize('view', $note);
 
         abort_unless($note->type === NoteType::Literature, 404);
 
-        $atomic = DB::transaction(function () use ($request, $note): Note {
-            $atomic = $request->user()->notes()->create([
-                'type' => NoteType::Atomic,
-                'body' => Note::Template,
-                'item_id' => $note->item_id,
-                'origin_note_id' => $note->id,
-            ]);
-
-            $references = $note->references()->orderBy('id')->get([
-                'highlight_id', 'item_id', 'quote', 'position', 'source_url', 'source_title',
-            ]);
-            $atomic->references()->createMany($references->map->getAttributes());
-
-            return $atomic;
-        });
+        $atomic = $develop->handle($request->user(), $note);
 
         return to_route('notes.show', $atomic);
     }
 
-    public function destroyReference(Note $note, NoteReference $reference): RedirectResponse
+    public function destroyReference(Note $note, NoteReference $reference, RemoveNoteReference $removeReference): RedirectResponse
     {
         Gate::authorize('update', $note);
 
-        abort_unless(
-            $note->type === NoteType::Atomic && $note->filed_at === null && $reference->note_id === $note->id,
-            404,
-        );
+        abort_unless(RemoveNoteReference::allows($note, $reference), 404);
 
-        $reference->delete();
+        $removeReference->handle($reference);
 
         return back();
     }
 
-    public function show(Note $note): Response
+    public function show(Note $note, DescribeNote $describe): Response
     {
         Gate::authorize('view', $note);
 
@@ -122,41 +90,20 @@ class NoteController extends Controller
                 'title' => $note->origin->title,
                 'item_id' => $note->origin->item?->id,
             ] : null,
-            'references' => $note->references()->with('item')->oldest('id')->get()->map(fn (NoteReference $reference): array => [
-                'id' => $reference->id,
-                'quote' => $reference->quote,
-                'highlight_id' => $reference->highlight_id,
-                'source_url' => $reference->source_url ?? $reference->item?->url,
-                'source_title' => $reference->source_title,
-                'item' => $reference->item ? ['id' => $reference->item->id, 'title' => $reference->item->title ?? $reference->item->url, 'site' => parse_url($reference->item->url, PHP_URL_HOST)] : null,
-            ]),
-            'threads' => fn () => $note->threads()->whereNull('resolved_at')->with('messages')->oldest('id')->get()->map(fn (NoteThread $thread): array => [
-                'id' => $thread->id,
-                'kind' => $thread->kind,
-                'quote' => $thread->quote,
-                'prefix' => $thread->prefix ?? '',
-                'suffix' => $thread->suffix ?? '',
-                'position' => $thread->position,
-                'messages' => $thread->messages
-                    ->reject(fn (NoteThreadMessage $message, int $index): bool => $index === 0 && $thread->kind !== ThreadKind::Ask)
-                    ->map(fn (NoteThreadMessage $message): array => ['id' => $message->id, 'role' => $message->role, 'content' => $message->content])
-                    ->values(),
-            ]),
+            'references' => $describe->references($note),
+            'threads' => fn () => $describe->openThreads($note),
             'marginReady' => NoteThreadController::isConfigured(),
             'nearby' => fn () => $note->filed_at === null && $note->missingForFiling() !== [] ? $note->nearby()->map(NoteNeighbourhoodResource::brief(...)) : [],
         ]);
     }
 
-    public function update(UpdateNoteRequest $request, Note $note): RedirectResponse
+    public function update(UpdateNoteRequest $request, Note $note, UpdateNote $updateNote): RedirectResponse
     {
         Gate::authorize('update', $note);
 
         abort_unless($note->type === NoteType::Atomic, 404);
 
-        $note->update([
-            ...$request->validated(),
-            ...($request->has('title') ? ['title' => trim((string) $request->validated('title')) ?: null] : []),
-        ]);
+        $updateNote->handle($note, $request->validated());
 
         return back();
     }
@@ -164,44 +111,26 @@ class NoteController extends Controller
     /**
      * File a note in the slip-box once it has everything it needs.
      */
-    public function file(Note $note): RedirectResponse
+    public function file(Note $note, FileNote $fileNote): RedirectResponse
     {
         Gate::authorize('update', $note);
 
         abort_unless($note->type === NoteType::Atomic, 404);
 
-        $missing = $note->missingForFiling();
-
-        if ($missing !== []) {
-            $needs = [];
-
-            foreach ($missing as $need) {
-                $needs[] = match ($need) {
-                    'title' => 'a title',
-                    'idea' => 'an idea',
-                    'place' => 'a place next to another note',
-                };
-            }
-
-            throw ValidationException::withMessages([
-                'note' => 'This note still needs '.Arr::join($needs, ', ', ' and ').'.',
-            ]);
-        }
-
-        $note->update(['filed_at' => now()]);
+        $fileNote->handle($note);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Filed in your slip-box.']);
 
         return back();
     }
 
-    public function destroy(Note $note): RedirectResponse
+    public function destroy(Note $note, DeleteNote $deleteNote): RedirectResponse
     {
         Gate::authorize('delete', $note);
 
         abort_unless($note->type === NoteType::Atomic, 404);
 
-        $note->delete();
+        $deleteNote->handle($note);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Note deleted.']);
 

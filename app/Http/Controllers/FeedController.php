@@ -2,16 +2,18 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Feeds\DeleteFeed;
+use App\Actions\Feeds\RefreshAllFeeds;
+use App\Actions\Feeds\RefreshFeedNow;
 use App\Actions\SubscribeToFeed;
 use App\Enums\ItemLocation;
+use App\Http\Controllers\Concerns\RespondsToFeedSubscriptions;
 use App\Http\Requests\StoreFeedRequest;
 use App\Http\Resources\FeedResource;
 use App\Http\Resources\ItemSummaryResource;
-use App\Jobs\RefreshFeed;
 use App\Models\Feed;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
@@ -19,6 +21,8 @@ use Inertia\Response;
 
 class FeedController extends Controller
 {
+    use RespondsToFeedSubscriptions;
+
     public function index(Request $request): Response
     {
         $feeds = $request->user()->feeds()->withCount('libraryItems')->orderBy('title')->get();
@@ -30,7 +34,7 @@ class FeedController extends Controller
 
     public function store(StoreFeedRequest $request, SubscribeToFeed $subscribe): RedirectResponse
     {
-        return $subscribe->handle($request->user(), $request->validated('url'));
+        return $this->subscribed($subscribe->handle($request->user(), $request->validated('url')));
     }
 
     public function show(Feed $feed): Response
@@ -49,13 +53,11 @@ class FeedController extends Controller
         ]);
     }
 
-    public function refresh(Feed $feed): RedirectResponse
+    public function refresh(Feed $feed, RefreshFeedNow $refreshFeed): RedirectResponse
     {
         Gate::authorize('update', $feed);
 
-        RefreshFeed::dispatchSync($feed);
-
-        $feed->refresh();
+        $refreshFeed->handle($feed);
 
         Inertia::flash('toast', $feed->last_error !== null
             ? ['type' => 'error', 'message' => 'Refresh failed: '.$feed->last_error]
@@ -64,20 +66,9 @@ class FeedController extends Controller
         return back();
     }
 
-    public function refreshAll(Request $request): RedirectResponse
+    public function refreshAll(Request $request, RefreshAllFeeds $refreshAll): RedirectResponse
     {
-        $refreshed = 0;
-        $failed = 0;
-
-        foreach ($request->user()->feeds()->lazyById() as $feed) {
-            RefreshFeed::dispatchSync($feed);
-
-            if ($feed->refresh()->last_error === null) {
-                $refreshed++;
-            } else {
-                $failed++;
-            }
-        }
+        ['refreshed' => $refreshed, 'failed' => $failed] = $refreshAll->handle($request->user());
 
         if ($refreshed + $failed === 0) {
             Inertia::flash('toast', ['type' => 'info', 'message' => 'No feeds to refresh.']);
@@ -101,16 +92,11 @@ class FeedController extends Controller
      * Unsubscribe and delete every post the feed brought in, archived ones included, with their highlights.
      * They are removed for good so that subscribing again brings them back instead of skipping them as deleted.
      */
-    public function destroy(Feed $feed): RedirectResponse
+    public function destroy(Feed $feed, DeleteFeed $deleteFeed): RedirectResponse
     {
         Gate::authorize('delete', $feed);
 
-        $deleted = DB::transaction(function () use ($feed): int {
-            $count = $feed->items()->withTrashed()->forceDelete();
-            $feed->delete();
-
-            return $count;
-        });
+        $deleted = $deleteFeed->handle($feed);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Unsubscribed from '.$feed->title.' and deleted its '.$deleted.' '.Str::plural('post', $deleted).'.']);
 
