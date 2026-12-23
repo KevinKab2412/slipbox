@@ -24,6 +24,7 @@ class ProfileController extends Controller
             'status' => $request->session()->get('status'),
             'hasShortcutToken' => $request->user()->shortcut_token_hash !== null,
             'shortcutSaveUrl' => route('shortcuts.save'),
+            'bookmarklet' => route('save', ['token' => $request->user()->bookmarkletToken()]),
         ]);
     }
 

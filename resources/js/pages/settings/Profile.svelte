@@ -24,16 +24,23 @@
     import DeleteUser from '@/components/DeleteUser.svelte';
     import Heading from '@/components/Heading.svelte';
     import InputError from '@/components/InputError.svelte';
+    import Bookmarklet from '@/components/reader/Bookmarklet.svelte';
     import TextLink from '@/components/TextLink.svelte';
     import { Button } from '@/components/ui/button';
     import { Input } from '@/components/ui/input';
     import { Label } from '@/components/ui/label';
+    import { bookmarkletCode } from '@/lib/bookmarklet';
     import { send } from '@/routes/verification';
 
     let {
         hasShortcutToken,
         shortcutSaveUrl,
-    }: { hasShortcutToken: boolean; shortcutSaveUrl: string } = $props();
+        bookmarklet,
+    }: {
+        hasShortcutToken: boolean;
+        shortcutSaveUrl: string;
+        bookmarklet: string;
+    } = $props();
 
     const user = $derived(page.props.auth.user);
     const shortcutToken = $derived(page.flash.shortcutToken);
@@ -42,6 +49,7 @@
             ? `${shortcutSaveUrl}|${shortcutToken}`
             : null,
     );
+    const bookmarkAddress = $derived(bookmarkletCode(bookmarklet));
 
     async function copySetupCode() {
         if (!setupCode) return;
@@ -51,6 +59,15 @@
             toast.success('Setup code copied.');
         } catch {
             toast.error('Select the setup code and copy it.');
+        }
+    }
+
+    async function copyBookmarkAddress() {
+        try {
+            await navigator.clipboard.writeText(bookmarkAddress);
+            toast.success('Bookmark address copied.');
+        } catch {
+            toast.error('Select the bookmark address and copy it.');
         }
     }
 </script>
@@ -131,6 +148,35 @@
 </div>
 
 {#if user.email_verified_at}
+    <section class="flex flex-col gap-4">
+        <Heading
+            variant="small"
+            title="Browser bookmark"
+            description="Save the page you are on from any browser."
+        />
+
+        <Bookmarklet saveUrl={bookmarklet} />
+
+        <div class="grid gap-2">
+            <Label for="bookmark-address">Bookmark address</Label>
+            <Input
+                id="bookmark-address"
+                value={bookmarkAddress}
+                readonly
+                class="font-mono"
+            />
+            <p class="text-sm text-muted-foreground">
+                If you can't drag the button, add a bookmark by hand and paste
+                this as its address.
+            </p>
+            <div>
+                <Button variant="outline" onclick={copyBookmarkAddress}>
+                    Copy bookmark address
+                </Button>
+            </div>
+        </div>
+    </section>
+
     <section class="flex flex-col gap-4">
         <Heading
             variant="small"

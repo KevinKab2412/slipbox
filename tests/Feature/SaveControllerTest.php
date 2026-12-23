@@ -34,6 +34,16 @@ it('gives the home page a bookmarklet that carries the user\'s token', function 
         ->assertInertia(fn (Assert $page) => $page->where('bookmarklet', route('save', ['token' => $user->bookmarkletToken()])));
 });
 
+it('gives the profile settings page the same bookmarklet', function () {
+    $user = User::factory()->create();
+
+    $this->actingAs($user)
+        ->get(route('profile.edit'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('settings/Profile')
+            ->where('bookmarklet', route('save', ['token' => $user->bookmarkletToken()])));
+});
+
 it('asks a signed-out user to log in before saving', function () {
     $this->get(route('save', ['url' => 'https://slow.example/bread']))->assertRedirect(route('login'));
 });

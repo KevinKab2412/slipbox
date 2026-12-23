@@ -1,11 +1,10 @@
 <script lang="ts">
     import Bookmark from '@lucide/svelte/icons/bookmark';
+    import { bookmarkletCode } from '@/lib/bookmarklet';
 
     let { saveUrl }: { saveUrl: string } = $props();
 
-    const code = $derived(
-        `javascript:(function(){window.open(${JSON.stringify(saveUrl)}+'&url='+encodeURIComponent(location.href)+'&title='+encodeURIComponent(document.title),'myreader-save','width=440,height=320');})();`,
-    );
+    const code = $derived(bookmarkletCode(saveUrl));
 </script>
 
 <div class="flex flex-wrap items-center gap-3 rounded-lg border border-dashed p-3 text-sm text-muted-foreground">
